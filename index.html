@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#2c1a0e">
+  <title>Backgammon</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <style>
+    :root {
+      --gold: #f0c05a;
+      --text: clamp(14px, 4.1vh, 21px);
+      --text-big: clamp(18px, 5.6vh, 30px);
+      --num: clamp(12px, 3.4vh, 18px);
+      --strip: calc(var(--num) + 3px);
+      --ck: min(5vw, 11vh, 62px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at center, #3b2213 0%, #1d0f07 100%);
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      color: #f7efe2; touch-action: manipulation;
+    }
+    .app {
+      display: flex; flex-direction: column; width: 100vw; height: 100vh; height: 100dvh; gap: 2px;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 8px;
+      background: linear-gradient(180deg, #472816 0%, #2b170c 100%);
+      border-bottom: 1px solid #6b4125; box-shadow: 0 3px 10px rgba(0,0,0,.45); flex-shrink: 0; min-height: 44px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: var(--text); color: var(--gold); white-space: nowrap; }
+    .score-pill {
+      display: inline-flex; align-items: center; gap: 7px; background: rgba(0,0,0,.35);
+      border: 1px solid rgba(240,192,90,.35); border-radius: 999px; padding: 2px 10px; color: #f5ebd8;
+    }
+    .dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; }
+    .dot-white { background: radial-gradient(circle at 30% 30%, #fff, #c9b99b); border: 1px solid #8a7556; }
+    .dot-black { background: radial-gradient(circle at 30% 30%, #665850, #16100d); border: 1px solid #000; }
+    .status-banner {
+      flex: 1; min-width: 0; text-align: center; font-size: var(--text); font-weight: 700; color: #fff3d6;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px;
+    }
+    .controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    button, select {
+      font-family: inherit; font-size: clamp(13px, 3.7vh, 18px); font-weight: 700; color: #fdf6e9;
+      background: linear-gradient(180deg, #653b22 0%, #3d2212 100%); border: 1px solid #8d5a37; border-radius: 8px;
+      padding: 5px 10px; min-height: 38px; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,.35);
+    }
+    button:active { transform: translateY(1px) scale(.98); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    select { outline: none; }
+    select option { background: #2b170c; color: #fdf6e9; }
+    .btn-gold { background: linear-gradient(180deg, #f3c867 0%, #c08c2b 100%); color: #241307; border-color: #ffe29a; }
+    .btn-bearoff {
+      background: linear-gradient(180deg, #ffd166 0%, #d48a1e 100%); border: 2px solid #fff0b8; color: #241307;
+      animation: pulseGlow 1.4s infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255,209,102,.75); }
+      50% { box-shadow: 0 0 14px 3px rgba(255,209,102,.95); }
+    }
+
+    /* Board */
+    .board-stage { flex: 1; display: flex; min-height: 0; width: 100%; }
+    .board-frame {
+      position: relative; display: flex; width: 100%; height: 100%; gap: 4px; padding: 3px;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,.015) 0 3px, rgba(0,0,0,.04) 3px 7px),
+        linear-gradient(135deg, #4e2b16 0%, #2d180c 50%, #432411 100%);
+      border: 2px solid #6b3f23; border-radius: 6px;
+      box-shadow: inset 0 2px 6px rgba(255,220,175,.15), inset 0 -3px 10px rgba(0,0,0,.6);
+    }
+    .half-board {
+      flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; overflow: hidden;
+      background:
+        repeating-linear-gradient(180deg, rgba(0,0,0,.025) 0 2px, rgba(255,255,255,.02) 2px 6px),
+        linear-gradient(180deg, #cda778 0%, #b88e5b 50%, #c8a06f 100%);
+      border: 2px solid #3c2111; border-radius: 8px; box-shadow: inset 0 4px 12px rgba(0,0,0,.45);
+    }
+    .row { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); min-height: 0; }
+    .point { position: relative; cursor: pointer; min-width: 0; }
+    .tri { position: absolute; left: 3%; width: 94%; height: 78%; pointer-events: none; z-index: 1; }
+    .point.top .tri { top: var(--strip); }
+    .point.bottom .tri { bottom: var(--strip); }
+    .point.selected::after {
+      content: ""; position: absolute; inset: 1px; border: 3px solid var(--gold); border-radius: 6px;
+      background: rgba(240,192,90,.2); z-index: 2; pointer-events: none;
+    }
+    .point.target { background: rgba(63,195,92,.32); }
+    .point.target::before {
+      content: ""; position: absolute; left: 50%; transform: translateX(-50%); width: 22px; height: 22px; border-radius: 50%;
+      background: rgba(63,195,92,.95); border: 2px solid #fff; box-shadow: 0 0 10px rgba(63,195,92,.9); z-index: 12; pointer-events: none;
+    }
+    .point.top.target::before { bottom: 5px; }
+    .point.bottom.target::before { top: 5px; }
+    .pt-num {
+      position: absolute; left: 0; width: 100%; text-align: center; line-height: var(--strip);
+      font-size: var(--num); font-weight: 800; color: #2a1206; z-index: 3; pointer-events: none;
+    }
+    .point.top .pt-num { top: 0; }
+    .point.bottom .pt-num { bottom: 0; }
+    .stack { position: absolute; left: 0; width: 100%; height: calc(100% - var(--strip)); z-index: 4; pointer-events: none; }
+    .point.top .stack { top: var(--strip); }
+    .point.bottom .stack { bottom: var(--strip); }
+
+    .checker {
+      position: absolute; left: 50%; transform: translateX(-50%); width: var(--ck); height: var(--ck); border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: var(--text);
+      box-shadow: 0 3px 5px rgba(0,0,0,.5), inset 0 2px 3px rgba(255,255,255,.35), inset 0 -3px 4px rgba(0,0,0,.3);
+    }
+    .checker.white { background: radial-gradient(circle at 35% 30%, #fffdf8 0%, #eadcc3 55%, #b8a078 100%); border: 2px solid #8a7351; color: #3a2614; }
+    .checker.black { background: radial-gradient(circle at 35% 30%, #5c4c43 0%, #2a201b 55%, #120c0a 100%); border: 2px solid #090605; color: #f3e4cb; }
+
+    .bar {
+      width: clamp(44px, 5.8vw, 70px); flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 2px; cursor: pointer; border-radius: 6px; border: solid #1b0e07; border-width: 0 2px;
+      background: linear-gradient(90deg, #2d180c 0%, #4d2c17 50%, #2a160b 100%); box-shadow: inset 0 0 12px rgba(0,0,0,.65);
+    }
+    .bar.selected { box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 14px rgba(240,192,90,.35); }
+    .bar-slot { display: flex; align-items: center; justify-content: center; height: 46px; flex-shrink: 0; width: 100%; }
+    .bar-checker { position: relative; left: auto; transform: none; width: min(var(--ck), 42px); height: min(var(--ck), 42px); }
+
+    .tray {
+      width: clamp(60px, 7.6vw, 92px); flex-shrink: 0; display: flex; flex-direction: column; padding: 4px;
+      background: linear-gradient(180deg, #321b0e 0%, #231209 100%); border: 2px solid #59341d; border-radius: 8px;
+      box-shadow: inset 0 4px 10px rgba(0,0,0,.65);
+    }
+    .tray-box {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 2px 0;
+      border: 1px dashed rgba(240,192,90,.35); border-radius: 6px;
+    }
+    #off-white { cursor: pointer; }
+    .tray-box.target { border: 3px solid #4db85c; background: rgba(77,184,92,.3); box-shadow: 0 0 12px rgba(77,184,92,.55); }
+    .tray-label { white-space: nowrap; font-size: clamp(11px, 3vh, 15px); font-weight: 800; color: rgba(245,232,206,.95); }
+    .tray-count { font-size: var(--text-big); line-height: 1.1; font-weight: 900; color: var(--gold); }
+    .pip-count { font-size: var(--text); font-weight: 800; color: #fff3d6; }
+
+    .dice-dock { display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+    .die {
+      width: min(5.2vw, 11.4vh, 60px); height: min(5.2vw, 11.4vh, 60px); border-radius: 18%; padding: 8%;
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      box-shadow: 0 6px 14px rgba(0,0,0,.6), inset 0 2px 3px rgba(255,255,255,.65);
+    }
+    .die.white { background: linear-gradient(145deg, #fffdf8 0%, #eadac0 100%); border: 2px solid #9f8760; }
+    .die.black { background: linear-gradient(145deg, #4b3e37 0%, #18110e 100%); border: 2px solid #000; }
+    .die.used { opacity: .35; transform: scale(.86); }
+    .pip { width: 78%; height: 78%; border-radius: 50%; place-self: center; }
+    .die.white .pip { background: #1e120a; }
+    .die.black .pip { background: #fbf6eb; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(12,6,3,.72); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(380px, 92vw); background: linear-gradient(180deg, #462715 0%, #24130a 100%); border: 2px solid var(--gold);
+      border-radius: 14px; padding: 18px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.8);
+    }
+    .modal h2 { margin: 0 0 8px; color: var(--gold); font-size: 24px; }
+    .modal p { margin: 0 0 14px; font-size: 17px; color: #f3e6cf; line-height: 1.4; }
+
+    .rotate-hint { display: none; }
+    @media (max-width: 760px) { .title-text { display: none; } button, select { padding: 5px 7px; } }
+    @media (orientation: portrait) and (max-width: 600px) {
+      .rotate-hint {
+        display: flex; position: fixed; inset: 0; z-index: 90; align-items: center; justify-content: center; text-align: center;
+        padding: 30px; background: #2c1a0e; font-size: 22px; font-weight: 700; color: var(--gold); line-height: 1.4;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <span class="title-text">Backgammon</span>
+        <div class="score-pill" title="Match score">
+          <span class="dot dot-white"></span><span id="score-w">0</span>
+          <span style="opacity:.4">|</span>
+          <span class="dot dot-black"></span><span id="score-b">0</span>
+        </div>
+      </div>
+      <div class="status-banner" id="status">Loading game...</div>
+      <div class="controls">
+        <button id="btn-auto-bearoff" class="btn-bearoff" style="display:none" title="Automatically bear off remaining checkers">Auto Bear Off</button>
+        <button id="btn-undo" title="Undo last move">Undo</button>
+        <select id="sel-level" title="AI difficulty">
+          <option value="1">AI: L1</option>
+          <option value="2">AI: L2</option>
+          <option value="3" selected>AI: L3</option>
+        </select>
+        <button id="btn-sound" title="Sound on or off">🔊</button>
+        <button id="btn-fullscreen" title="Full screen on or off">⛶</button>
+        <button id="btn-new" class="btn-gold">New Game</button>
+      </div>
+    </div>
+
+    <div class="board-stage">
+      <div class="board-frame">
+        <div class="half-board">
+          <div class="row" id="left-top"></div>
+          <div class="row" id="left-bottom"></div>
+        </div>
+        <div class="bar" id="bar">
+          <div class="bar-slot" id="bar-white"></div>
+          <div class="dice-dock" id="dice-dock"></div>
+          <div class="bar-slot" id="bar-black"></div>
+        </div>
+        <div class="half-board">
+          <div class="row" id="right-top"></div>
+          <div class="row" id="right-bottom"></div>
+        </div>
+        <div class="tray">
+          <div class="tray-box" id="off-white">
+            <div class="tray-label">YOU OFF</div>
+            <div class="tray-count" id="count-off-w">0</div>
+            <div class="pip-count" id="pip-w">167p</div>
+          </div>
+          <div class="tray-box" id="off-black">
+            <div class="tray-label">AI OFF</div>
+            <div class="tray-count" id="count-off-b">0</div>
+            <div class="pip-count" id="pip-b">167p</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rotate-hint">Turn your phone sideways to play.<br>Your game is saved.</div>
+
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <h2 id="modal-title">Game Over</h2>
+      <p id="modal-msg"></p>
+      <button id="btn-modal-new" class="btn-gold">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* Board: points[1..24]; > 0 = human (white), < 0 = AI (black).
+         Human moves 24 -> 1 (home 1..6). AI moves 1 -> 24 (home 19..24). */
+      const STORAGE_KEY = "backgammon_offline_state_v1";
+      const HUMAN = 1;
+      const AI = -1;
+      const $ = (id) => document.getElementById(id);
+
+      const state = {
+        points: new Array(25).fill(0),
+        barW: 0, barB: 0, offW: 0, offB: 0,
+        turn: HUMAN,
+        dice: [],            // dice values still to play
+        rolledDice: [],      // dice as rolled, for display
+        usedFlags: [],       // which displayed dice are used
+        opening: false,      // showing the opening roll (one die each)
+        selected: null,      // null | "bar" | 1..24
+        legalMovesCache: [],
+        undoStack: [],
+        scoreW: 0, scoreB: 0,
+        level: 3,
+        sound: true,
+        gameOver: false, winner: null, winType: "",
+        autoBearingOff: false,
+        aiThinking: false
+      };
+
+      /* One timer drives the whole turn flow, so two turns can never run at once. */
+      let flowTimer = null;
+      function clearFlow() { if (flowTimer) { clearTimeout(flowTimer); flowTimer = null; } }
+      function schedule(fn, ms) {
+        clearFlow();
+        flowTimer = setTimeout(() => { flowTimer = null; fn(); }, ms);
+      }
+
+      /* ---------- Sound (synthesised, no files) ---------- */
+      let audioCtx = null;
+      const SOUNDS = {
+        dice: ["triangle", 220, 90, 0.14, 0.09],
+        move: ["sine", 160, 65, 0.18, 0.08],
+        hit: ["square", 190, 55, 0.15, 0.13],
+        off: ["sine", 360, 580, 0.14, 0.13]
+      };
+      function playSound(type) {
+        if (!state.sound) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          const [wave, f1, f2, vol, len] = SOUNDS[type];
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.type = wave;
+          osc.frequency.setValueAtTime(f1, now);
+          osc.frequency.exponentialRampToValueAtTime(f2, now + len);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + len);
+          osc.start(now);
+          osc.stop(now + len + 0.01);
+        } catch (e) { /* sound is optional */ }
+      }
+
+      /* ---------- Fair dice: never sees the board, player or level ---------- */
+      function rollSingleDie() {
+        try {
+          const arr = new Uint32Array(1);
+          const limit = Math.floor(0x100000000 / 6) * 6;
+          do { window.crypto.getRandomValues(arr); } while (arr[0] >= limit);
+          return (arr[0] % 6) + 1;
+        } catch (e) {
+          return Math.floor(Math.random() * 6) + 1;
+        }
+      }
+
+      /* ---------- Saving (survives rotation, reload and closing) ---------- */
+      const SAVED = ["points", "barW", "barB", "offW", "offB", "turn", "dice", "rolledDice", "usedFlags", "opening", "undoStack",
+        "scoreW", "scoreB", "level", "sound", "gameOver", "winner", "winType", "autoBearingOff"];
+      function saveState() {
+        try {
+          const payload = {};
+          for (const k of SAVED) payload[k] = state[k];
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (e) { /* private mode or storage full */ }
+      }
+
+      function isValidSave(p) {
+        if (!p || !Array.isArray(p.points) || p.points.length !== 25 || !p.points.every(Number.isInteger)) return false;
+        const side = (s) => p.points.reduce((t, v) => t + (v * s > 0 ? v * s : 0), 0);
+        return side(1) + Number(p.barW) + Number(p.offW) === 15 && side(-1) + Number(p.barB) + Number(p.offB) === 15;
+      }
+      function loadState() {
+        try {
+          const p = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (!isValidSave(p)) return false;
+          const dieList = (a) => (Array.isArray(a) ? a.map(Number).filter((d) => d >= 1 && d <= 6) : []);
+          state.points = p.points.slice();
+          for (const k of ["barW", "barB", "offW", "offB", "scoreW", "scoreB"]) state[k] = Number(p[k]) || 0;
+          state.turn = p.turn === AI ? AI : HUMAN;
+          state.dice = dieList(p.dice);
+          state.rolledDice = dieList(p.rolledDice);
+          state.usedFlags = Array.isArray(p.usedFlags) ? p.usedFlags.map(Boolean) : [];
+          state.opening = Boolean(p.opening);
+          state.undoStack = Array.isArray(p.undoStack) ? p.undoStack : [];
+          state.level = [1, 2, 3].includes(Number(p.level)) ? Number(p.level) : 3;
+          state.sound = p.sound !== false;
+          state.gameOver = Boolean(p.gameOver);
+          state.winner = p.winner || null;
+          state.winType = p.winType || "";
+          state.autoBearingOff = Boolean(p.autoBearingOff);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      /* ---------- Board helpers ---------- */
+      function resetBoard() {
+        clearFlow();
+        state.points = new Array(25).fill(0);
+        Object.assign(state.points, { 24: 2, 13: 5, 8: 3, 6: 5, 1: -2, 12: -5, 17: -3, 19: -5 });
+        Object.assign(state, {
+          barW: 0, barB: 0, offW: 0, offB: 0, dice: [], rolledDice: [], usedFlags: [], opening: false, selected: null, undoStack: [],
+          gameOver: false, winner: null, winType: "", autoBearingOff: false, aiThinking: false
+        });
+      }
+
+      function currentPos(src = state) {
+        return { points: src.points.slice(), barW: src.barW, barB: src.barB, offW: src.offW, offB: src.offB };
+      }
+
+      function pipCount(pos, player) {
+        let sum = (player === HUMAN ? pos.barW : pos.barB) * 25;
+        for (let i = 1; i <= 24; i++) {
+          const n = pos.points[i] * player;
+          if (n > 0) sum += n * (player === HUMAN ? i : 25 - i);
+        }
+        return sum;
+      }
+
+      function isAllInHome(pos, player) {
+        if ((player === HUMAN ? pos.barW : pos.barB) > 0) return false;
+        const from = player === HUMAN ? 7 : 1;
+        const to = player === HUMAN ? 24 : 18;
+        for (let i = from; i <= to; i++) if (pos.points[i] * player > 0) return false;
+        return true;
+      }
+
+      // No contact left: every AI checker has passed every human checker
+      function isPureRace(pos) {
+        if (pos.barW > 0 || pos.barB > 0) return false;
+        let maxW = 0;
+        let minB = 25;
+        for (let i = 1; i <= 24; i++) {
+          if (pos.points[i] > 0) maxW = i;
+          if (pos.points[i] < 0 && i < minB) minB = i;
+        }
+        return minB > maxW;
+      }
+
+      function canAutoBearOff() {
+        return !state.gameOver && state.turn === HUMAN && isAllInHome(state, HUMAN) && isPureRace(state);
+      }
+
+      /* ---------- Move generation ---------- */
+      function getSingleMoves(pos, player, die) {
+        const moves = [];
+        if ((player === HUMAN ? pos.barW : pos.barB) > 0) {
+          const to = player === HUMAN ? 25 - die : die;
+          const occ = pos.points[to] * player;
+          if (occ >= -1) moves.push({ from: "bar", to, die, hit: occ === -1 });
+          return moves;
+        }
+        const canBearOff = isAllInHome(pos, player);
+        for (let from = 1; from <= 24; from++) {
+          if (pos.points[from] * player <= 0) continue;
+          const to = from - die * player;
+          if (to >= 1 && to <= 24) {
+            const occ = pos.points[to] * player;
+            if (occ >= -1) moves.push({ from, to, die, hit: occ === -1 });
+          } else if (canBearOff) {
+            let ok = to === 0 || to === 25;
+            if (!ok) {                       // larger die: only from the rearmost point
+              ok = true;
+              for (let k = from + player; k >= 1 && k <= 24; k += player) if (pos.points[k] * player > 0) { ok = false; break; }
+            }
+            if (ok) moves.push({ from, to: "off", die, hit: false });
+          }
+        }
+        return moves;
+      }
+
+      function applyMoveToPos(pos, player, move) {
+        const next = currentPos(pos);
+        if (move.from === "bar") { if (player === HUMAN) next.barW--; else next.barB--; }
+        else next.points[move.from] -= player;
+        if (move.to === "off") { if (player === HUMAN) next.offW++; else next.offB++; }
+        else {
+          if (move.hit) {
+            next.points[move.to] = 0;
+            if (player === HUMAN) next.barB++; else next.barW++;
+          }
+          next.points[move.to] += player;
+        }
+        return next;
+      }
+
+      function getPosKey(pos) {
+        return pos.points.join(",") + "|" + pos.barW + "|" + pos.barB + "|" + pos.offW + "|" + pos.offB;
+      }
+
+      // Every distinct position reachable by a full legal turn: uses as many dice as possible,
+      // and the higher die when only one of the two can be played.
+      function generateLegalSequences(pos, player, dice) {
+        const results = [];
+        const visited = new Set();           // same position + same dice left = same future, so search it once
+        let maxLen = 0;
+        (function dfs(cur, rem, seq) {
+          const key = getPosKey(cur) + "#" + rem.join("");
+          if (visited.has(key)) return;
+          visited.add(key);
+          let progressed = false;
+          rem.forEach((d, i) => {
+            if (rem.indexOf(d) !== i) return;
+            for (const m of getSingleMoves(cur, player, d)) {
+              progressed = true;
+              dfs(applyMoveToPos(cur, player, m), rem.filter((_, j) => j !== i), seq.concat([m]));
+            }
+          });
+          if (!progressed) {
+            maxLen = Math.max(maxLen, seq.length);
+            results.push({ seq, pos: cur });
+          }
+        })(pos, dice, []);
+
+        let best = results.filter((r) => r.seq.length === maxLen);
+        if (maxLen === 1 && dice.length === 2 && dice[0] !== dice[1]) {
+          const high = best.filter((r) => r.seq[0].die === Math.max(dice[0], dice[1]));
+          if (high.length) best = high;
+        }
+        const seen = new Set();
+        return best.filter((r) => { const k = getPosKey(r.pos); return !seen.has(k) && seen.add(k); });
+      }
+
+      // How many of these dice can still be played from here
+      function maxPlayable(pos, player, dice, memo = new Map()) {
+        if (!dice.length) return 0;
+        const key = getPosKey(pos) + "#" + dice.join("");
+        if (memo.has(key)) return memo.get(key);
+        let best = 0;
+        for (let i = 0; i < dice.length && best < dice.length; i++) {
+          if (dice.indexOf(dice[i]) !== i) continue;
+          const rest = dice.filter((_, j) => j !== i);
+          for (const m of getSingleMoves(pos, player, dice[i])) {
+            best = Math.max(best, 1 + maxPlayable(applyMoveToPos(pos, player, m), player, rest, memo));
+            if (best === dice.length) break;
+          }
+        }
+        memo.set(key, best);
+        return best;
+      }
+
+      // Every legal next move for the player, with the dice in either order
+      function getLegalFirstMoves(pos, player, dice) {
+        const memo = new Map();
+        const total = maxPlayable(pos, player, dice, memo);
+        if (total === 0) return [];
+        let moves = [];
+        dice.forEach((d, i) => {
+          if (dice.indexOf(d) !== i) return;
+          const rest = dice.filter((_, j) => j !== i);
+          for (const m of getSingleMoves(pos, player, d)) {
+            if (1 + maxPlayable(applyMoveToPos(pos, player, m), player, rest, memo) === total) moves.push(m);
+          }
+        });
+        if (total === 1 && dice.length === 2 && dice[0] !== dice[1]) {
+          const high = moves.filter((m) => m.die === Math.max(dice[0], dice[1]));
+          if (high.length) moves = high;
+        }
+        const map = new Map();               // same from/to with two dice (bearing off): spend the smaller die
+        for (const m of moves) {
+          const key = m.from + ">" + m.to;
+          if (!map.has(key) || m.die < map.get(key).die) map.set(key, m);
+        }
+        return [...map.values()];
+      }
+      const humanMoves = () => getLegalFirstMoves(currentPos(), HUMAN, state.dice);
+
+      /* ---------- AI (L1 easy, L2 medium, L3 hard; 180 ms budget) ---------- */
+      function evaluatePositionForAI(pos) {
+        if (pos.offB === 15) return 100000;
+        if (pos.offW === 15) return -100000;
+        let score = (pipCount(pos, HUMAN) - pipCount(pos, AI)) * 1.15;
+        score += pos.barW * 38 - pos.barB * 44 + pos.offB * 18 - pos.offW * 18;
+
+        const race = isPureRace(pos);
+        let primeRun = 0, maxPrime = 0, aiHomePoints = 0;
+        for (let i = 1; i <= 24; i++) {
+          const c = pos.points[i];
+          if (c <= -2) {
+            primeRun++;
+            if (primeRun > maxPrime) maxPrime = primeRun;
+            if (i >= 19) aiHomePoints++;
+            if (i >= 17 && i <= 22) score += 9.5;
+            else if (i >= 5 && i <= 8) score += 7.5;
+            else if (i <= 4) score += 3.5;
+            else score += 5;
+          } else primeRun = 0;
+
+          if (c === -1) {
+            if (!race) {                     // blot: how many human checkers can shoot at it
+              let threat = pos.barW > 0 && i >= 19 ? 18 : 0;
+              for (let dist = 1; dist <= 12 && i + dist <= 24; dist++) {
+                if (pos.points[i + dist] > 0) threat += dist <= 6 ? (i >= 19 ? 10 : 6) : 2.2;
+              }
+              score -= Math.min(threat, 42);
+            } else score -= 1;
+          }
+          if (c === 1 && !race) score += i <= 6 ? 6 : 3;
+          if (c < -3 && i < 23) score -= (-c - 3) * 2.1;
+        }
+        if (maxPrime >= 3) score += maxPrime * maxPrime * 2.2;
+        if (pos.barW > 0) score += aiHomePoints * 9;
+        if (isAllInHome(pos, AI)) score += 20;
+        return score;
+      }
+
+      function chooseAIMoveSequence() {
+        const start = performance.now();
+        const BUDGET_MS = 180;
+        const candidates = generateLegalSequences(currentPos(), AI, state.dice);
+        if (candidates.length === 1) return candidates[0].seq;
+
+        const noise = state.level === 1 ? 45 : state.level === 2 ? 8 : 0;
+        const scored = candidates
+          .map((c) => ({ item: c, s: evaluatePositionForAI(c.pos) + (Math.random() - 0.5) * noise }))
+          .sort((a, b) => b.s - a.s);
+        if (state.level < 3) return scored[0].item.seq;
+
+        // L3: test the six best plays against a sample of human replies
+        const sampleRolls = [[6, 5], [6, 4], [5, 3], [4, 2], [3, 1], [6, 6, 6, 6]];
+        let best = scored[0].item;
+        let bestNet = -Infinity;
+        for (const cand of scored.slice(0, 6)) {
+          if (performance.now() - start > BUDGET_MS) break;
+          let sum = 0, count = 0;
+          for (const roll of sampleRolls) {
+            if (performance.now() - start > BUDGET_MS) break;
+            let worst = Infinity;
+            for (const rep of generateLegalSequences(cand.item.pos, HUMAN, roll)) worst = Math.min(worst, evaluatePositionForAI(rep.pos));
+            sum += worst;
+            count++;
+          }
+          if (count < sampleRolls.length && bestNet > -Infinity) break;   // never compare a half-tested play
+          const net = count ? cand.s * 0.45 + (sum / count) * 0.55 : cand.s;
+          if (net > bestNet) { bestNet = net; best = cand.item; }
+        }
+        return best.seq;
+      }
+
+      /* ---------- Turn flow ---------- */
+      function setDice(dice) {
+        state.dice = dice.slice();
+        state.rolledDice = dice.slice();
+        state.usedFlags = dice.map(() => false);
+      }
+
+      // Each side rolls one die; the higher starts and plays both numbers
+      function openingRoll() {
+        let you, ai;
+        do { you = rollSingleDie(); ai = rollSingleDie(); } while (you === ai);
+        state.turn = you > ai ? HUMAN : AI;
+        setDice([you, ai]);
+        state.opening = true;
+        playSound("dice");
+        continueTurn(`Opening roll: you ${you}, AI ${ai}. ${you > ai ? "You start" : "AI starts"}`, 1900);
+      }
+
+      function rollForTurn(player) {
+        if (state.gameOver) return;
+        state.turn = player;
+        state.undoStack = [];
+        state.opening = false;
+        const a = rollSingleDie();
+        const b = rollSingleDie();
+        setDice(a === b ? [a, a, a, a] : [a, b]);
+        playSound("dice");
+        continueTurn();
+      }
+
+      // Carries on from whatever is on the board: after a roll, a move, an undo or a reload
+      function continueTurn(message, aiDelay = 420) {
+        clearFlow();
+        if (state.gameOver) return;
+        state.selected = null;
+        state.aiThinking = state.turn === AI;
+        const playable = maxPlayable(currentPos(), state.turn, state.dice) > 0;
+        const fresh = state.dice.length === state.rolledDice.length;
+        if (state.turn === HUMAN && !(playable && canAutoBearOff()) && playable) state.autoBearingOff = false;
+        saveState();
+        render();
+
+        if (state.turn === AI) {
+          if (playable) {
+            setStatus(message || "AI is thinking...");
+            schedule(runAITurn, aiDelay);
+          } else {
+            setStatus("AI has no legal move. Your turn next");
+            schedule(() => rollForTurn(HUMAN), state.dice.length ? 1100 : 380);
+          }
+        } else if (!playable) {
+          if (state.dice.length) setStatus(fresh ? "No legal moves, turn passes" : "No more legal moves, AI's turn");
+          else setStatus("AI's turn");
+          schedule(() => rollForTurn(AI), state.dice.length ? 1300 : state.autoBearingOff ? 350 : 900);
+        } else if (state.autoBearingOff) {
+          setStatus("Auto bearing off...");
+          schedule(autoBearOffStep, 200);
+        } else {
+          setStatus(message || (fresh ? `Your turn: ${state.rolledDice.slice(0, 2).join("-")}` : `Left to play: ${state.dice.join(", ")}`));
+        }
+      }
+
+      function executeSingleMove(player, move) {
+        if (player === HUMAN) {
+          state.undoStack.push({ ...currentPos(), dice: state.dice.slice(), usedFlags: state.usedFlags.slice() });
+        }
+        Object.assign(state, applyMoveToPos(currentPos(), player, move));
+        state.dice.splice(state.dice.indexOf(move.die), 1);
+        const shown = state.rolledDice.findIndex((d, i) => d === move.die && !state.usedFlags[i]);
+        if (shown !== -1) state.usedFlags[shown] = true;
+        state.selected = null;
+        playSound(move.to === "off" ? "off" : move.hit ? "hit" : "move");
+        checkWin();
+        saveState();
+        render();
+      }
+
+      function checkWin() {
+        const winner = state.offW === 15 ? HUMAN : state.offB === 15 ? AI : null;
+        if (!winner) return;
+        clearFlow();
+        const loserOff = winner === HUMAN ? state.offB : state.offW;
+        const loserBar = winner === HUMAN ? state.barB : state.barW;
+        const winnerHome = winner === HUMAN ? state.points.slice(1, 7) : state.points.slice(19, 25);
+        const caught = loserBar > 0 || winnerHome.some((v) => v * winner < 0);
+        const pts = loserOff > 0 ? 1 : caught ? 3 : 2;
+        state.gameOver = true;
+        state.autoBearingOff = false;
+        state.aiThinking = false;
+        state.winner = winner;
+        state.winType = ["", "Single game", "Gammon", "Backgammon"][pts] + `, ${pts} point${pts > 1 ? "s" : ""}`;
+        if (winner === HUMAN) state.scoreW += pts; else state.scoreB += pts;
+        showGameOver();
+      }
+
+      function runAITurn() {
+        if (state.gameOver || state.turn !== AI) return;
+        const seq = chooseAIMoveSequence();
+        let idx = 0;
+        (function step() {
+          if (state.gameOver) return;
+          if (idx >= seq.length) { schedule(() => rollForTurn(HUMAN), 380); return; }
+          executeSingleMove(AI, seq[idx++]);
+          if (!state.gameOver) schedule(step, 340);
+        })();
+      }
+
+      function autoBearOffStep() {
+        const moves = humanMoves();
+        if (!moves.length || !canAutoBearOff()) { continueTurn(); return; }
+        moves.sort((a, b) => (b.to === "off") - (a.to === "off") || b.from - a.from);
+        humanMove(moves[0]);
+      }
+
+      /* ---------- Player input ---------- */
+      const inputBlocked = () => state.gameOver || state.turn !== HUMAN || state.autoBearingOff;
+
+      function humanMove(move) {
+        executeSingleMove(HUMAN, move);
+        if (!state.gameOver) continueTurn();
+      }
+
+      function handleTap(place) {
+        if (inputBlocked()) return;
+        const moves = state.legalMovesCache;
+        const match = state.selected !== null && moves.find((m) => m.from === state.selected && m.to === place);
+        if (match) { humanMove(match); return; }
+        if (place === "off") return;
+        if (state.barW > 0) {
+          if (moves.length) setStatus("Enter your checker from the bar first");
+          return;
+        }
+        state.selected = state.selected !== place && moves.some((m) => m.from === place) ? place : null;
+        render();
+      }
+
+      function undoLastMove() {
+        if (inputBlocked() || !state.undoStack.length) return;
+        Object.assign(state, state.undoStack.pop());
+        continueTurn();
+      }
+
+      /* ---------- Drawing ---------- */
+      function setStatus(text) { $("status").textContent = text; }
+
+      function showGameOver() {
+        $("modal-title").textContent = state.winner === HUMAN ? "You won!" : "AI won";
+        $("modal-msg").textContent = state.winType;
+        $("modal").classList.add("open");
+        setStatus("Game over");
+      }
+
+      function makeChecker(color, count, extra = "") {
+        const ch = document.createElement("div");
+        ch.className = `checker ${color} ${extra}`;
+        if (count) ch.textContent = String(count);
+        return ch;
+      }
+
+      function renderPoint(pt, isTop, container) {
+        const el = document.createElement("div");
+        const dark = pt % 2 === 1;
+        el.className = `point ${isTop ? "top" : "bottom"}`;
+        el.dataset.pt = pt;
+        el.innerHTML = `<svg class="tri" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${isTop ? "0,0 100,0 50,100" : "0,100 100,100 50,0"}"
+          fill="${dark ? "#4b2814" : "#e7d2b0"}" stroke="${dark ? "#2c1609" : "#c7ae87"}" stroke-width="1.5"/></svg><span class="pt-num">${pt}</span>`;
+        if (state.selected === pt) el.classList.add("selected");
+        if (state.selected !== null && state.legalMovesCache.some((m) => m.from === state.selected && m.to === pt)) el.classList.add("target");
+
+        const count = Math.abs(state.points[pt]);
+        if (count) {
+          const stack = document.createElement("div");
+          stack.className = "stack";
+          const shown = Math.min(count, 5);
+          for (let i = 0; i < shown; i++) {
+            const ch = makeChecker(state.points[pt] > 0 ? "white" : "black", i === shown - 1 && count > 5 ? count : 0);
+            ch.style[isTop ? "top" : "bottom"] = `calc((100% - var(--ck) - 2px) * ${i / 4})`;
+            stack.appendChild(ch);
+          }
+          el.appendChild(stack);
+        }
+        el.addEventListener("click", () => handleTap(pt));
+        container.appendChild(el);
+      }
+
+      const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+      function renderDie(val, color, used) {
+        const d = document.createElement("div");
+        d.className = `die ${color} ${used ? "used" : ""}`;
+        for (let i = 0; i < 9; i++) {
+          const cell = document.createElement("div");
+          if (PIPS[val].includes(i)) cell.className = "pip";
+          d.appendChild(cell);
+        }
+        return d;
+      }
+
+      function render() {
+        state.legalMovesCache = state.turn === HUMAN && !state.gameOver ? humanMoves() : [];
+        if (state.turn === HUMAN && state.barW > 0 && !state.gameOver) state.selected = "bar";
+
+        const rows = { "left-top": [12, -1], "left-bottom": [13, 1], "right-top": [6, -1], "right-bottom": [19, 1] };
+        for (const [id, [first, dir]] of Object.entries(rows)) {
+          const row = $(id);
+          row.innerHTML = "";
+          for (let i = 0; i < 6; i++) renderPoint(first + i * dir, dir < 0, row);
+        }
+
+        $("bar").classList.toggle("selected", state.selected === "bar");
+        for (const [id, n, color] of [["bar-white", state.barW, "white"], ["bar-black", state.barB, "black"]]) {
+          $(id).innerHTML = "";
+          if (n) $(id).appendChild(makeChecker(color, n > 1 ? n : 0, "bar-checker"));
+        }
+
+        $("count-off-w").textContent = state.offW;
+        $("count-off-b").textContent = state.offB;
+        $("pip-w").textContent = pipCount(state, HUMAN) + "p";
+        $("pip-b").textContent = pipCount(state, AI) + "p";
+        $("off-white").classList.toggle("target",
+          state.selected !== null && state.legalMovesCache.some((m) => m.from === state.selected && m.to === "off"));
+
+        $("dice-dock").replaceChildren(...state.rolledDice.map((d, i) =>
+          renderDie(d, (state.opening ? i === 0 : state.turn === HUMAN) ? "white" : "black", state.usedFlags[i])));
+
+        $("score-w").textContent = state.scoreW;
+        $("score-b").textContent = state.scoreB;
+        $("sel-level").value = String(state.level);
+        $("btn-sound").textContent = state.sound ? "🔊" : "🔇";
+        $("btn-undo").disabled = inputBlocked() || !state.undoStack.length;
+        $("btn-auto-bearoff").style.display = canAutoBearOff() && !state.autoBearingOff && state.legalMovesCache.length ? "" : "none";
+      }
+
+      /* ---------- Start-up ---------- */
+      function startNewGame() {
+        $("modal").classList.remove("open");
+        resetBoard();
+        openingRoll();
+      }
+
+      $("off-white").addEventListener("click", () => handleTap("off"));
+      $("btn-undo").addEventListener("click", undoLastMove);
+      $("btn-new").addEventListener("click", startNewGame);
+      $("btn-modal-new").addEventListener("click", startNewGame);
+      $("sel-level").addEventListener("change", (e) => { state.level = Number(e.target.value) || 3; saveState(); });
+      $("btn-sound").addEventListener("click", () => { state.sound = !state.sound; saveState(); render(); });
+      $("btn-auto-bearoff").addEventListener("click", () => {
+        if (inputBlocked() || !canAutoBearOff()) return;
+        state.autoBearingOff = true;
+        continueTurn();
+      });
+      $("btn-fullscreen").addEventListener("click", async () => {
+        try {
+          if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+          await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+          await screen.orientation.lock("landscape");
+        } catch (e) { /* not supported here */ }
+      });
+
+      if (!loadState()) startNewGame();
+      else if (state.gameOver) { render(); showGameOver(); }
+      else continueTurn();
+
+      if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>
